@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Check if any HTML page exists
+        id: check_build
+        run: |
+          if [ -d "src/pages" ] && find src/pages -type f -name "*.html" | grep -q .; then
+            echo "can_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "can_build=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build before release
+        if: steps.check_build.outputs.can_build == 'true'
+        run: npm run build
+
+      - name: Semantic Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIT_AUTHOR_NAME: "NCoRe"
+          GIT_AUTHOR_EMAIL: "codingncrploy@gmail.com"
+          GIT_COMMITTER_NAME: "NCoRe"
+          GIT_COMMITTER_EMAIL: "codingncrploy@gmail.com"
+        run: npx semantic-release

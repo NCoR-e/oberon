@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev]
+
+jobs:
+  frontend-ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint-all
+
+      - name: Unit tests
+        run: npm run test:unit --if-present
+
+      - name: Check if any HTML page exists
+        id: check_build
+        run: |
+          if [ -d "src/pages" ] && find src/pages -type f -name "*.html" | grep -q .; then
+            echo "can_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "can_build=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        if: steps.check_build.outputs.can_build == 'true'
+        run: npm run build
+
+      - name: Upload dist artifact
+        if: success() && steps.check_build.outputs.can_build == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: dist
+          path: dist
